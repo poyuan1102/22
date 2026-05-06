@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>二分搜尋視覺化 - 經典玩法華麗特效版</title>
+    <style>
+        :root {
+            --primary-color: #4a90e2;
+            --secondary-color: #f5a623;
+            --success-color: #7ed321;
+            --excluded-color: #e0e0e0;
+            --text-muted: #999;
+            --bg-color: #f0f2f5;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            margin: 0;
+            color: #333;
+            overflow-x: hidden;
+            transition: background-color 1s, filter 0.3s;
+        }
+
+        .container {
+            max-width: 850px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.15);
+            text-align: center;
+            position: relative;
+            z-index: 10;
+            backdrop-filter: blur(10px);
+            transition: opacity 0.5s;
+        }
+
+        /* 究極震撼濾鏡 */
+        .ultimate-shock {
+            animation: ultimateAnim 0.6s ease-out forwards;
+        }
+
+        @keyframes ultimateAnim {
+            0% { filter: brightness(3) contrast(2) saturate(2); transform: scale(1); }
+            10% { filter: brightness(1) contrast(5) invert(1); transform: scale(1.05); }
+            100% { filter: none; transform: scale(1); }
+        }
+
+        @keyframes shake {
+            0% { transform: translate(2px, 2px) rotate(0deg); }
+            10% { transform: translate(-3px, -4px) rotate(-2deg); }
+            30% { transform: translate(5px, 4px) rotate(2deg); }
+            50% { transform: translate(-5px, 2px) rotate(-1deg); }
+            70% { transform: translate(4px, -3px) rotate(1deg); }
+            100% { transform: translate(0, 0) rotate(0deg); }
+        }
+
+        .shaking {
+            animation: shake 0.1s infinite;
+        }
+
+        h1 { 
+            color: var(--primary-color);
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            letter-spacing: 2px;
+        }
+
+        .number-grid {
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            gap: 10px;
+            margin-top: 30px;
+            perspective: 1000px;
+        }
+
+        .grid-destroyed {
+            transition: all 1.5s cubic-bezier(0.19, 1, 0.22, 1);
+            transform: translateZ(-1000px) translateY(1000px) rotateX(90deg) !important;
+            opacity: 0 !important;
+            pointer-events: none;
+        }
+
+        .number-box {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #fff;
+            border: 2px solid #ddd;
+            border-radius: 12px;
+            font-size: 1.2rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .number-box.active:hover {
+            border-color: #ff4757;
+            background-color: #fffaf0;
+            transform: scale(1.15) translateZ(20px);
+            box-shadow: 0 10px 20px rgba(255, 71, 87, 0.3);
+            z-index: 20;
+        }
+
+        .number-box.excluded {
+            opacity: 0.05;
+            filter: grayscale(1);
+            transform: scale(0.7);
+            pointer-events: none;
+        }
+
+        .number-box.too-high {
+            background-color: #ffe0e0;
+            border-color: #ff4757;
+            color: #ff4757;
+        }
+
+        .number-box.too-low {
+            background-color: #e0f0ff;
+            border-color: #4a90e2;
+            color: #4a90e2;
+        }
+
+        /* 結算面板 */
+        #resultPanel {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            width: 350px;
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(25px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            padding: 40px;
+            border-radius: 30px;
+            color: white;
+            z-index: 20000;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.5);
+            opacity: 0;
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        #resultPanel.show {
+            display: flex;
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        #resultPanel h2 {
+            margin: 0 0 10px 0;
+            font-size: 2rem;
+            color: #ff4757;
+            text-shadow: 0 0 10px rgba(255, 71, 87, 0.5);
+        }
+
+        #resultPanel p {
+            font-size: 1.1rem;
+            margin-bottom: 25px;
+            opacity: 0.9;
+        }
+
+        #nuke {
+            position: fixed;
+            top: -400px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 120px;
+            z-index: 9999;
+            display: none;
+        }
+
+        @keyframes nukeIncoming {
+            0% { top: -400px; transform: translateX(-50%) scale(0.5); opacity: 0; }
+            30% { opacity: 1; }
+            100% { top: 30%; transform: translateX(-50%) scale(1.5); }
+        }
+
+        .nuke-active {
+            display: block !important;
+            animation: nukeIncoming 0.8s ease-in forwards;
+        }
+
+        #explosionCanvas {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 9998;
+            pointer-events: none;
+        }
+
+        #flash {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: radial-gradient(circle, #fff 0%, #ff7f50 50%, #000 100%);
+            opacity: 0;
+            z-index: 10000;
+            pointer-events: none;
+        }
+
+        .flash-active {
+            animation: finalFlash 1s ease-out forwards;
+        }
+
+        @keyframes finalFlash {
+            0% { opacity: 0; transform: scale(0.5); }
+            20% { opacity: 1; transform: scale(1.2); }
+            100% { opacity: 0; transform: scale(1.5); }
+        }
+
+        .ui-panel {
+            background: rgba(0, 0, 0, 0.05);
+            padding: 15px;
+            border-radius: 12px;
+            margin: 20px 0;
+        }
+
+        .btn-glow {
+            padding: 15px 40px;
+            font-size: 1.1rem;
+            background: linear-gradient(135deg, #ff4757, #ff6b81);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            transition: all 0.3s;
+            box-shadow: 0 0 20px rgba(255, 71, 87, 0.4);
+        }
+
+        .btn-glow:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 30px rgba(255, 71, 87, 0.6);
+        }
+
+        button.reset {
+            margin-top: 30px;
+            padding: 15px 40px;
+            font-size: 1.1rem;
+            background: linear-gradient(135deg, #2f3542, #57606f);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            transition: all 0.3s;
+        }
+
+        button.reset:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+            background: #000;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="nuke">
+        <svg viewBox="0 0 100 180" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <filter id="glow">
+                    <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+                    <feMerge>
+                        <feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/>
+                    </feMerge>
+                </filter>
+            </defs>
+            <path d="M50 170 C80 170 90 130 90 80 L90 30 L10 30 L10 80 C10 130 20 170 50 170" fill="#2c3e50"/>
+            <path d="M10 30 L5 0 L30 0 L35 30 Z" fill="#2c3e50"/>
+            <path d="M90 30 L95 0 L70 0 L65 30 Z" fill="#2c3e50"/>
+            <rect x="10" y="20" width="80" height="15" fill="#e74c3c">
+                <animate attributeName="fill" values="#e74c3c;#ff0000;#e74c3c" dur="0.1s" repeatCount="indefinite" />
+            </rect>
+            <circle cx="50" cy="100" r="20" fill="#f1c40f" filter="url(#glow)"/>
+            <path d="M50 80 L50 120 M30 100 L70 100" stroke="#000" stroke-width="4"/>
+        </svg>
+    </div>
+
+    <div id="flash"></div>
+    <canvas id="explosionCanvas"></canvas>
+
+    <!-- 結算面板 -->
+    <div id="resultPanel">
+        <h2 id="resultTitle">打擊成功</h2>
+        <p id="resultText">目標數字：0 | 消耗彈藥：0</p>
+        <button id="finalResetBtn" class="btn-glow">再次執行任務</button>
+    </div>
+
+    <div class="container" id="gameContainer">
+        <h1>二分搜尋 <span style="color:#4a90e2">●</span> 經典挑戰</h1>
+        <p>電腦已隨機選擇一個 1-100 的數字。請在最少次數內找出它！</p>
+
+        <div class="ui-panel">
+            目前可能範圍：<strong id="rangeDisplay" style="font-size: 1.5rem; color: #ff4757;">1 - 100</strong>
+        </div>
+
+        <div id="message" style="font-weight: 700;">請點擊下方格線開始猜測</div>
+        <div id="stats" style="margin-top: 5px; opacity: 0.6;">猜測次數：0</div>
+
+        <div id="numberGrid" class="number-grid"></div>
+
+        <button id="resetButton" class="reset">重啟遊戲</button>
+    </div>
+
+    <script>
+        let targetNumber, low, high, guessCount, isGameOver;
+        const canvas = document.getElementById('explosionCanvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let rays = [];
+
+        // 取得 DOM 引用
+        const grid = document.getElementById('numberGrid');
+        const messageDisplay = document.getElementById('message');
+        const statsDisplay = document.getElementById('stats');
+        const rangeDisplay = document.getElementById('rangeDisplay');
+        const nuke = document.getElementById('nuke');
+        const flash = document.getElementById('flash');
+        const gameContainer = document.getElementById('gameContainer');
+        const resultPanel = document.getElementById('resultPanel');
+        const resultText = document.getElementById('resultText');
+
+        function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+        window.onresize = resize;
+        resize();
+
+        class Particle {
+            constructor(x, y, color, speedScale = 1) {
+                this.x = x; this.y = y;
+                this.life = 1;
+                this.decay = Math.random() * 0.015 + 0.005;
+                this.color = color;
+                const angle = Math.random() * Math.PI * 2;
+                const force = Math.random() * 20 * speedScale;
+                this.vx = Math.cos(angle) * force;
+                this.vy = Math.sin(angle) * force - 2;
+                this.gravity = 0.25;
+                this.size = Math.random() * 10 + 2;
+            }
+            update() {
+                this.vx *= 0.98; this.vy += this.gravity;
+                this.x += this.vx; this.y += this.vy;
+                this.life -= this.decay;
+            }
+            draw() {
+                // 修正 IndexSizeError: 確保半徑大於 0
+                const currentSize = Math.max(0.1, this.size * this.life);
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, this.life);
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 20; ctx.shadowColor = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, currentSize, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        class Ray {
+            constructor(x, y) {
+                this.x = x; this.y = y;
+                this.angle = Math.random() * Math.PI * 2;
+                this.length = 0;
+                this.maxLength = Math.random() * 800 + 200;
+                this.opacity = 1;
+            }
+            update() {
+                this.length += 40;
+                this.opacity -= 0.03;
+            }
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, this.opacity);
+                ctx.strokeStyle = "white";
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(this.x, this.y);
+                ctx.lineTo(this.x + Math.cos(this.angle) * this.length, this.y + Math.sin(this.angle) * this.length);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        function triggerEpicExplosion(x, y) {
+            for(let i=0; i<30; i++) rays.push(new Ray(x, y));
+            const palette = ["#fff", "#ff0", "#f80", "#f00", "#444"];
+            for(let i=0; i<300; i++) {
+                particles.push(new Particle(x, y, palette[Math.floor(Math.random()*palette.length)], 1.5));
+            }
+            for(let i=0; i<5; i++) {
+                setTimeout(() => {
+                    if(!isGameOver) return;
+                    const ox = x + (Math.random()-0.5)*200;
+                    const oy = y + (Math.random()-0.5)*200;
+                    for(let j=0; j<50; j++) particles.push(new Particle(ox, oy, "#ff4757", 0.8));
+                }, 100 + i*150);
+            }
+            requestAnimationFrame(render);
+        }
+
+        function render() {
+            if (particles.length === 0 && rays.length === 0 && !isGameOver) {
+                ctx.clearRect(0,0,canvas.width, canvas.height);
+                return;
+            }
+            ctx.fillStyle = "rgba(0,0,0,0.2)";
+            ctx.fillRect(0,0,canvas.width, canvas.height);
+            rays = rays.filter(r => r.opacity > 0);
+            rays.forEach(r => { r.update(); r.draw(); });
+            particles = particles.filter(p => p.life > 0);
+            particles.forEach(p => { p.update(); p.draw(); });
+            if (isGameOver || particles.length > 0 || rays.length > 0) {
+                requestAnimationFrame(render);
+            }
+        }
+
+        function init() {
+            // 隨機產生目標數字
+            targetNumber = Math.floor(Math.random() * 100) + 1;
+            low = 1; high = 100; guessCount = 0;
+            isGameOver = false;
+            particles = []; rays = [];
+            
+            // 重置 UI 狀態
+            document.body.style.backgroundColor = "var(--bg-color)";
+            document.body.classList.remove('ultimate-shock');
+            gameContainer.classList.remove('shaking');
+            grid.classList.remove('grid-destroyed');
+            gameContainer.style.opacity = "1";
+            resultPanel.classList.remove('show');
+            nuke.className = "";
+            flash.className = "";
+            ctx.clearRect(0,0,canvas.width, canvas.height);
+
+            messageDisplay.textContent = "請點擊下方格線開始猜測";
+            messageDisplay.style.color = "#333";
+            rangeDisplay.textContent = "1 - 100";
+            statsDisplay.textContent = "猜測次數：0";
+            
+            createGrid();
+        }
+
+        function createGrid() {
+            grid.innerHTML = '';
+            for (let i = 1; i <= 100; i++) {
+                const box = document.createElement('div');
+                box.className = 'number-box active';
+                box.id = `box-${i}`;
+                box.textContent = i;
+                box.onclick = () => handleGuess(i);
+                grid.appendChild(box);
+            }
+        }
+
+        function handleGuess(n) {
+            if (isGameOver) return;
+            guessCount++;
+            statsDisplay.textContent = `猜測次數：${guessCount}`;
+
+            if (n === targetNumber) {
+                executeFinalStrike();
+            } else {
+                const box = document.getElementById(`box-${n}`);
+                if (n < targetNumber) {
+                    messageDisplay.textContent = `太小了！ ${n} 號目標已排除。`;
+                    messageDisplay.style.color = "#4a90e2";
+                    low = Math.max(low, n + 1);
+                    box.classList.add('too-low');
+                } else {
+                    messageDisplay.textContent = `太大了！ ${n} 號目標已排除。`;
+                    messageDisplay.style.color = "#ff4757";
+                    high = Math.min(high, n - 1);
+                    box.classList.add('too-high');
+                }
+                updateView();
+            }
+        }
+
+        function updateView() {
+            rangeDisplay.textContent = `${low} - ${high}`;
+            for (let i = 1; i <= 100; i++) {
+                const box = document.getElementById(`box-${i}`);
+                if (i < low || i > high) {
+                    box.classList.add('excluded');
+                }
+            }
+        }
+
+        function executeFinalStrike() {
+            isGameOver = true;
+            messageDisplay.textContent = "Bingo! 發現目標，執行終極裁決！";
+            messageDisplay.style.color = "#ff4757";
+            nuke.classList.add('nuke-active');
+
+            setTimeout(() => {
+                flash.classList.add('flash-active');
+                document.body.classList.add('ultimate-shock');
+                gameContainer.classList.add('shaking');
+                document.body.style.backgroundColor = "#000";
+
+                const rect = gameContainer.getBoundingClientRect();
+                triggerEpicExplosion(rect.left + rect.width/2, rect.top + rect.height/3);
+
+                setTimeout(() => {
+                    grid.classList.add('grid-destroyed');
+                    gameContainer.style.opacity = "0"; // 隱藏主容器
+                    
+                    // 延遲顯示結算面板
+                    setTimeout(() => {
+                        resultText.textContent = `目標編號：${targetNumber} | 修正次數：${guessCount}`;
+                        resultPanel.classList.add('show');
+                    }, 1000);
+                }, 100);
+
+                setTimeout(() => gameContainer.classList.remove('shaking'), 1500);
+            }, 800);
+        }
+
+        document.getElementById('resetButton').onclick = init;
+        document.getElementById('finalResetBtn').onclick = init;
+        init();
+    </script>
+</body>
+</html>
